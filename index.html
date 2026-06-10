@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>ابر مکعب تesseract | هایپرکیوب ابعادی با Three.js</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Poppins', 'Segoe UI', system-ui, -apple-system, sans-serif;
+        }
+
+        .info-panel {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            z-index: 100;
+            background: rgba(0, 0, 0, 0.65);
+            backdrop-filter: blur(12px);
+            padding: 12px 24px;
+            border-radius: 32px;
+            border: 1px solid rgba(0, 255, 255, 0.4);
+            box-shadow: 0 0 25px rgba(0, 255, 255, 0.2);
+            pointer-events: none;
+            font-family: monospace;
+            direction: ltr;
+        }
+        .info-panel h1 {
+            margin: 0;
+            font-size: 1.2rem;
+            background: linear-gradient(135deg, #aaffff, #ff66cc);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            letter-spacing: 1px;
+        }
+        .info-panel p {
+            margin: 5px 0 0;
+            font-size: 0.7rem;
+            color: #ccc;
+        }
+        .controls-tip {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            z-index: 100;
+            background: rgba(0,0,0,0.5);
+            backdrop-filter: blur(8px);
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            color: #0ff;
+            font-family: monospace;
+            border-right: 2px solid #0ff;
+            pointer-events: none;
+        }
+        @media (max-width: 700px) {
+            .info-panel { padding: 6px 14px; }
+            .info-panel h1 { font-size: 0.9rem; }
+            .controls-tip { font-size: 8px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="info-panel">
+        <h1>🔷 HYPERCUBE | TESSERACT 4D PROJECTION 🔷</h1>
+        <p>ابر مکعب فرابعدی | خطوط نئونی + ذرات نور + چرخش بعد چهارم</p>
+    </div>
+    <div class="controls-tip">
+        🖱️ موس بکشید → چرخش ۳ بعدی | ✨ تجربه بصری سایبرپانکی
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+        import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+        
+        // --- setup scene, camera, renderer with deep cosmic feel ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x010118);
+        scene.fog = new THREE.FogExp2(0x010118, 0.012);
+        
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(4, 3, 6);
+        camera.lookAt(0, 0, 0);
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        renderer.toneMapping = THREE.ReinhardToneMapping;
+        renderer.toneMappingExposure = 1.3;
+        document.body.appendChild(renderer.domElement);
+        
+        // --- controls for interactivity ---
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.autoRotate = false;
+        controls.enableZoom = true;
+        controls.zoomSpeed = 1.2;
+        controls.rotateSpeed = 1.2;
+        controls.target.set(0, 0, 0);
+        
+        // --- post processing bloom (intense neon look) ---
+        const renderScene = new RenderPass(scene, camera);
+        const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1.4, 0.5, 0.9);
+        bloomPass.threshold = 0.08;
+        bloomPass.strength = 1.1;
+        bloomPass.radius = 0.7;
+        const effectComposer = new EffectComposer(renderer);
+        effectComposer.addPass(renderScene);
+        effectComposer.addPass(bloomPass);
+        
+        // --- lighting to enhance depth ---
+        const ambientLight = new THREE.AmbientLight(0x111122);
+        scene.add(ambientLight);
+        const mainLight = new THREE.DirectionalLight(0xffffff, 0.6);
+        mainLight.position.set(1, 2, 2);
+        scene.add(mainLight);
+        const backLight = new THREE.PointLight(0x3366ff, 0.5);
+        backLight.position.set(-1, 1, -3);
+        scene.add(backLight);
+        
+        // --- DYNAMIC COLOR POINT LIGHTS that rotate around ---
+        const colorLight1 = new THREE.PointLight(0xff33aa, 0.9, 12);
+        scene.add(colorLight1);
+        const colorLight2 = new THREE.PointLight(0x33ffcc, 0.8, 12);
+        scene.add(colorLight2);
+        
+        // ========== 1. BUILD THE TESSERACT (HYPERCUBE) ==========
+        // Vertices of a 3D cube scaled and duplicated for inner/outer? 
+        // We'll create a classic wireframe tesseract: two cubes, one inside another, connected by edges.
+        // But to make it "cloud cube" + futuristic, we'll add glowing vertices and inner fog particles.
+        
+        const outerSize = 1.8;
+        const innerSize = 1.1;
+        
+        // corners for outer cube (8 points)
+        const outerCorners = [];
+        // corners for inner cube (8 points)
+        const innerCorners = [];
+        
+        for (let i = -1; i <= 1; i += 2) {
+            for (let j = -1; j <= 1; j += 2) {
+                for (let k = -1; k <= 1; k += 2) {
+                    outerCorners.push(new THREE.Vector3(i * outerSize, j * outerSize, k * outerSize));
+                    innerCorners.push(new THREE.Vector3(i * innerSize, j * innerSize, k * innerSize));
+                }
+            }
+        }
+        
+        // Define edges: pairs of indices for cube edges (12 edges per cube)
+        const cubeEdges = [
+            [0,1], [1,3], [3,2], [2,0], // front face? Actually indices order based on standard cube generation
+            [4,5], [5,7], [7,6], [6,4], // back face
+            [0,4], [1,5], [2,6], [3,7]  // connecting edges
+        ];
+        
+        // Reorder indices to match the order we pushed: our ordering is xyz from -1 to 1.
+        // Let's map correctly: standard order: 0:(-,-,-), 1:(+,-,-), 2:(-,+,-), 3:(+,+,-), 4:(-,-,+), 5:(+,-,+), 6:(-,+,+), 7:(+,+,+)
+        // Our generation loop: i (-1,1), j (-1,1), k (-1,1) -> x,y,z order matches that.
+        // So edge definitions are correct.
+        
+        // Helper to create colored line segments with glow material
+        function createWireframe(corners, edgeIndices, color, linewidth = 2, opacityVal = 0.9) {
+            const points = [];
+            edgeIndices.forEach(edge => {
+                points.push(corners[edge[0]]);
+                points.push(corners[edge[1]]);
+            });
+            const geometry = new THREE.BufferGeometry().setFromPoints(points);
+            // Use LineSegments for efficiency
+            const material = new THREE.LineBasicMaterial({ color: color, linewidth: linewidth, transparent: true, opacity: opacityVal });
+            // Note: linewidth not supported everywhere, but looks good with bloom.
+            return new THREE.LineSegments(geometry, material);
+        }
+        
+        // Outer cube (cyan neon)
+        const outerWire = createWireframe(outerCorners, cubeEdges, 0x33ccff, 2, 0.95);
+        // Inner cube (magenta neon)
+        const innerWire = createWireframe(innerCorners, cubeEdges, 0xff44cc, 2, 0.95);
+        scene.add(outerWire);
+        scene.add(innerWire);
+        
+        // Connecting edges between outer and inner corners (the "hyper" connections)
+        const connectorLines = [];
+        for (let i = 0; i < 8; i++) {
+            connectorLines.push(outerCorners[i], innerCorners[i]);
+        }
+        const connectorGeo = new THREE.BufferGeometry().setFromPoints(connectorLines);
+        const connectorMat = new THREE.LineBasicMaterial({ color: 0xffaa44, transparent: true, opacity: 0.7 });
+        const connectors = new THREE.LineSegments(connectorGeo, connectorMat);
+        scene.add(connectors);
+        
+        // --- ADD GLOWING VERTICES (Spheres at each corner) ---
+        const vertexMaterial = new THREE.MeshStandardMaterial({
+            color: 0xff66ff,
+            emissive: 0xff44aa,
+            emissiveIntensity: 0.9,
+            metalness: 0.2,
+            roughness: 0.3
+        });
+        const outerVerticesGroup = [];
+        const innerVerticesGroup = [];
+        
+        outerCorners.forEach(pos => {
+            const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 16), vertexMaterial);
+            sphere.position.copy(pos);
+            scene.add(sphere);
+            outerVerticesGroup.push(sphere);
+        });
+        
+        const innerVertMat = new THREE.MeshStandardMaterial({
+            color: 0x88aaff,
+            emissive: 0x2288ff,
+            emissiveIntensity: 0.7
+        });
+        innerCorners.forEach(pos => {
+            const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.07, 16, 16), innerVertMat);
+            sphere.position.copy(pos);
+            scene.add(sphere);
+            innerVerticesGroup.push(sphere);
+        });
+        
+        // ========== 2. CLOUD OF PARTICLES INSIDE AND AROUND ==========
+        // Create a "cloud cube" effect: thousands of tiny particles floating inside and around the hypercube
+        
+        const particleCount = 8000;
+        const cloudGeo = new THREE.BufferGeometry();
+        const cloudPositions = new Float32Array(particleCount * 3);
+        const cloudColors = new Float32Array(particleCount * 3);
+        
+        for (let i = 0; i < particleCount; i++) {
+            // distribution: mostly inside the range of outer cube plus some outer glow
+            let x, y, z;
+            if (Math.random() < 0.7) {
+                // inside or near the hypercube region
+                x = (Math.random() - 0.5) * 4.2;
+                y = (Math.random() - 0.5) * 4.2;
+                z = (Math.random() - 0.5) * 4.2;
+            } else {
+                // outer halo
+                const radius = 2.5 + Math.random() * 2;
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos(2 * Math.random() - 1);
+                x = radius * Math.sin(phi) * Math.cos(theta);
+                y = radius * Math.sin(phi) * Math.sin(theta) * 0.8;
+                z = radius * Math.cos(phi);
+            }
+            cloudPositions[i*3] = x;
+            cloudPositions[i*3+1] = y;
+            cloudPositions[i*3+2] = z;
+            
+            // color: based on position and random — cyan, magenta, light blue
+            const rVal = 0.3 + Math.random() * 0.7;
+            const gVal = 0.2 + Math.random() * 0.8;
+            const bVal = 0.6 + Math.random() * 0.4;
+            cloudColors[i*3] = rVal;
+            cloudColors[i*3+1] = gVal;
+            cloudColors[i*3+2] = bVal;
+        }
+        
+        cloudGeo.setAttribute('position', new THREE.BufferAttribute(cloudPositions, 3));
+        cloudGeo.setAttribute('color', new THREE.BufferAttribute(cloudColors, 3));
+        
+        const particleTextureCanvas = document.createElement('canvas');
+        particleTextureCanvas.width = 32;
+        particleTextureCanvas.height = 32;
+        const pCtx = particleTextureCanvas.getContext('2d');
+        pCtx.fillStyle = 'white';
+        pCtx.beginPath();
+        pCtx.arc(16, 16, 7, 0, Math.PI * 2);
+        pCtx.fill();
+        pCtx.globalCompositeOperation = 'source-over';
+        pCtx.shadowBlur = 0;
+        const particleMap = new THREE.CanvasTexture(particleTextureCanvas);
+        
+        const cloudParticles = new THREE.Points(
+            cloudGeo,
+            new THREE.PointsMaterial({ size: 0.045, vertexColors: true, map: particleMap, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.7 })
+        );
+        scene.add(cloudParticles);
+        
+        // --- additional floating dust / sparkling points near edges ---
+        const sparkleCount = 3000;
+        const sparkleGeo = new THREE.BufferGeometry();
+        const sparklePos = [];
+        for (let i = 0; i < sparkleCount; i++) {
+            // along edges randomly
+            const edgePick = Math.floor(Math.random() * cubeEdges.length);
+            const p1 = outerCorners[cubeEdges[edgePick][0]];
+            const p2 = outerCorners[cubeEdges[edgePick][1]];
+            const t = Math.random();
+            const x = p1.x * (1-t) + p2.x * t;
+            const y = p1.y * (1-t) + p2.y * t;
+            const z = p1.z * (1-t) + p2.z * t;
+            sparklePos.push(x, y, z);
+        }
+        sparkleGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(sparklePos), 3));
+        const sparkleMat = new THREE.PointsMaterial({ color: 0xffaa88, size: 0.03, blending: THREE.AdditiveBlending });
+        const sparkles = new THREE.Points(sparkleGeo, sparkleMat);
+        scene.add(sparkles);
+        
+        // --- 3D grid floor effect (optional but adds depth) ---
+        const gridHelper = new THREE.GridHelper(12, 32, 0x33aaff, 0x2266aa);
+        gridHelper.position.y = -2.2;
+        gridHelper.material.transparent = true;
+        gridHelper.material.opacity = 0.25;
+        scene.add(gridHelper);
+        
+        // --- A mysterious core sphere inside the inner cube with pulse glow ---
+        const coreMat = new THREE.MeshPhysicalMaterial({
+            color: 0x44aaff,
+            emissive: 0x2288ff,
+            emissiveIntensity: 0.6,
+            metalness: 0.7,
+            roughness: 0.2,
+            transparent: true,
+            opacity: 0.4
+        });
+        const innerCore = new THREE.Mesh(new THREE.SphereGeometry(0.55, 48, 48), coreMat);
+        scene.add(innerCore);
+        
+        // extra torus knot floating around for extra "wow"
+        const knotGeo = new THREE.TorusKnotGeometry(0.85, 0.12, 180, 24, 3, 4);
+        const knotMat = new THREE.MeshStandardMaterial({
+            color: 0xff55ff,
+            emissive: 0xcc33ff,
+            emissiveIntensity: 0.8,
+            metalness: 0.9,
+            roughness: 0.3
+        });
+        const knot = new THREE.Mesh(knotGeo, knotMat);
+        scene.add(knot);
+        
+        // ========== ANIMATION LOOP ==========
+        let time = 0;
+        
+        function animate() {
+            requestAnimationFrame(animate);
+            time += 0.012;
+            
+            // Rotate the whole hypercube system? Better to rotate individual parts to show 4D feel
+            const rotSpeedY = 0.003;
+            const rotSpeedX = 0.0015;
+            const rotSpeedZ = 0.002;
+            
+            // rotate outer and inner wireframes in opposite directions slightly
+            outerWire.rotation.y = time * 0.2;
+            outerWire.rotation.x = Math.sin(time * 0.17) * 0.2;
+            outerWire.rotation.z = Math.cos(time * 0.23) * 0.15;
+            
+            innerWire.rotation.y = time * 0.25;
+            innerWire.rotation.x = Math.sin(time * 0.2 + 1.2) * 0.2;
+            innerWire.rotation.z = Math.cos(time * 0.19 + 0.7) * 0.1;
+            
+            connectors.rotation.copy(outerWire.rotation);
+            // rotate vertices group accordingly, but easier: update vertex positions? Instead we rotate the whole group.
+            // But vertices are separate meshes, so we rotate them manually by applying same rotation to their positions? No, we re-set their positions relative to rotated system.
+            // simpler: put all hypercube components in a group? but we already added individually. Let's just rotate each vertex group using same rotation.
+            const rotMat = new THREE.Matrix4().compose(new THREE.Vector3(0,0,0), new THREE.Quaternion().setFromEuler(new THREE.Euler(time*0.2, time*0.2, time*0.15)), new THREE.Vector3(1,1,1));
+            // Actually we want rotation around Y and X. For performance, let's rotate each set:
+            const angleY = time * 0.2;
+            const angleX = Math.sin(time * 0.17) * 0.2;
+            const angleZ = Math.cos(time * 0.23) * 0.15;
+            outerVerticesGroup.forEach(sp => {
+                const originalPos = sp.userData.original || sp.position.clone();
+                if (!sp.userData.original) sp.userData.original = sp.position.clone();
+                const rotated = sp.userData.original.clone().applyEuler(new THREE.Euler(angleX, angleY, angleZ));
+                sp.position.copy(rotated);
+            });
+            innerVerticesGroup.forEach(sp => {
+                if (!sp.userData.original) sp.userData.original = sp.position.clone();
+                const rotated = sp.userData.original.clone().applyEuler(new THREE.Euler(angleX + 0.2, angleY + 0.3, angleZ - 0.1));
+                sp.position.copy(rotated);
+            });
+            
+            // rotate inner core, cloud particles and knot
+            innerCore.rotation.y = time * 0.5;
+            innerCore.rotation.x = Math.sin(time) * 0.2;
+            cloudParticles.rotation.y = time * 0.03;
+            cloudParticles.rotation.x = Math.sin(time * 0.1) * 0.05;
+            sparkles.rotation.y = time * 0.02;
+            knot.rotation.x = time * 0.4;
+            knot.rotation.y = time * 0.7;
+            knot.rotation.z = time * 0.3;
+            knot.position.x = Math.sin(time * 1.2) * 0.3;
+            knot.position.y = Math.cos(time * 1.5) * 0.2;
+            
+            // Pulse core sphere scale
+            const pulse = 1 + Math.sin(time * 4) * 0.05;
+            innerCore.scale.set(pulse, pulse, pulse);
+            
+            // Moving lights for dynamic reflections
+            colorLight1.position.x = Math.sin(time * 0.9) * 3;
+            colorLight1.position.z = Math.cos(time * 0.7) * 2.8;
+            colorLight1.position.y = Math.sin(time * 1.2) * 1.5;
+            colorLight2.position.x = Math.cos(time * 0.8) * 2.5;
+            colorLight2.position.z = Math.sin(time * 1.1) * 3;
+            colorLight2.position.y = Math.cos(time * 0.9) * 1.2;
+            
+            // intensity flicker
+            colorLight1.intensity = 0.7 + Math.sin(time * 3) * 0.3;
+            colorLight2.intensity = 0.6 + Math.cos(time * 2.5) * 0.4;
+            
+            // Update controls and render
+            controls.update();
+            effectComposer.render();
+        }
+        
+        // store original positions for vertices
+        outerVerticesGroup.forEach(sp => { sp.userData.original = sp.position.clone(); });
+        innerVerticesGroup.forEach(sp => { sp.userData.original = sp.position.clone(); });
+        
+        animate();
+        
+        // resize handler
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            effectComposer.setSize(window.innerWidth, window.innerHeight);
+        });
+        
+        // small console flair
+        console.log("%c🌀 TESSERACT HYPERCUBE LOADED | 4D Projection with Cloud Particles 🌀", "color: #0ff; font-size: 14px; font-family: monospace;");
+    </script>
+</body>
+</html>
